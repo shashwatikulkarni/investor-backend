@@ -3,12 +3,13 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
 }
 
 // User model with roles
 model User {
-  id               Int       @id @default(autoincrement())
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
   email            String    @unique
   password         String
   firstName        String?
@@ -24,14 +25,13 @@ model User {
   investments      Investment[]
   interests        InvestmentInterest[]
 
-  @@index([email])
   @@index([role])
 }
 
 // Investor Profile for risk preferences and investment history
 model InvestorProfile {
-  id                  Int     @id @default(autoincrement())
-  userId              Int     @unique
+  id                  String  @id @default(auto()) @map("_id") @db.ObjectId
+  userId              String  @unique @db.ObjectId
   user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   riskAppetite        String  // LOW, MEDIUM, HIGH
   preferredIndustries String  // JSON array: ["tech", "healthcare"]
@@ -43,12 +43,11 @@ model InvestorProfile {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
-  @@index([userId])
 }
 
 // Deal model with comprehensive fields
 model Deal {
-  id                  Int       @id @default(autoincrement())
+  id                  String    @id @default(auto()) @map("_id") @db.ObjectId
   companyName         String
   industry            String
   investmentRequired  Float
@@ -66,7 +65,7 @@ model Deal {
   isDeleted           Boolean   @default(false)
   viewCount           Int       @default(0)
   interestedCount     Int       @default(0)
-  corporateId         Int
+  corporateId         String    @db.ObjectId
   corporate           User      @relation("CorporateDeals", fields: [corporateId], references: [id], onDelete: Cascade)
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -85,10 +84,10 @@ model Deal {
 
 // Investment Interest (preliminary expression of interest)
 model InvestmentInterest {
-  id        Int       @id @default(autoincrement())
-  dealId    Int
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  dealId    String    @db.ObjectId
   deal      Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  investorId Int
+  investorId String   @db.ObjectId
   investor  User      @relation(fields: [investorId], references: [id], onDelete: Cascade)
   amount    Float
   status    String    @default("PENDING") // PENDING, APPROVED, REJECTED, WITHDRAWN
@@ -103,10 +102,10 @@ model InvestmentInterest {
 
 // Investment record (confirmed investment)
 model Investment {
-  id        Int       @id @default(autoincrement())
-  dealId    Int
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  dealId    String    @db.ObjectId
   deal      Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  investorId Int
+  investorId String   @db.ObjectId
   investor  User      @relation(fields: [investorId], references: [id], onDelete: Cascade)
   amount    Float
   status    String    @default("COMPLETED") // COMPLETED, PENDING, FAILED
@@ -122,8 +121,8 @@ model Investment {
 
 // Analytics snapshot for performance (denormalized for fast queries)
 model DealAnalytics {
-  id                Int       @id @default(autoincrement())
-  dealId            Int       @unique
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  dealId            String    @unique @db.ObjectId
   totalInvestors    Int       @default(0)
   totalRaised       Float     @default(0)
   conversionRate    Float     @default(0)
@@ -132,5 +131,4 @@ model DealAnalytics {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  @@index([dealId])
 }
