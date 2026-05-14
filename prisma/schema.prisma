@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// User model with roles
+model User {
+  id               Int       @id @default(autoincrement())
+  email            String    @unique
+  password         String
+  firstName        String?
+  lastName         String?
+  role             String    @default("INVESTOR") // "INVESTOR", "CORPORATE", "ADMIN"
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  // Relations
+  investorProfile  InvestorProfile?
+  dealsCreated     Deal[]             @relation("CorporateDeals")
+  investments      Investment[]
+  interests        InvestmentInterest[]
+
+  @@index([email])
+  @@index([role])
+}
+
+// Investor Profile for risk preferences and investment history
+model InvestorProfile {
+  id                  Int     @id @default(autoincrement())
+  userId              Int     @unique
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  riskAppetite        String  // LOW, MEDIUM, HIGH
+  preferredIndustries String  // JSON array: ["tech", "healthcare"]
+  budgetMin           Float
+  budgetMax           Float
+  totalInvested       Float   @default(0)
+  portfolioValue      Float   @default(0)
+  dealsCount          Int     @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// Deal model with comprehensive fields
+model Deal {
+  id                  Int       @id @default(autoincrement())
+  companyName         String
+  industry            String
+  investmentRequired  Float
+  expectedROI         Float
+  riskLevel           String    // LOW, MEDIUM, HIGH
+  status              String    @default("OPEN") // OPEN, PARTIALLY_FILLED, CLOSED, EXPIRED
+  description         String
+  minInvestment       Float
+  maxInvestment       Float
+  targetAmount        Float
+  currentRaisedAmount Float     @default(0)
+  closingDate         DateTime
+  tags                String    // JSON array: ["Series A", "Tech"]
+  riskScore           Float     @default(0)
+  isDeleted           Boolean   @default(false)
+  viewCount           Int       @default(0)
+  interestedCount     Int       @default(0)
+  corporateId         Int
+  corporate           User      @relation("CorporateDeals", fields: [corporateId], references: [id], onDelete: Cascade)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  // Relations
+  investments         Investment[]
+  interests           InvestmentInterest[]
+
+  @@index([corporateId])
+  @@index([industry])
+  @@index([status])
+  @@index([closingDate])
+  @@index([riskLevel])
+  @@index([isDeleted])
+}
+
+// Investment Interest (preliminary expression of interest)
+model InvestmentInterest {
+  id        Int       @id @default(autoincrement())
+  dealId    Int
+  deal      Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  investorId Int
+  investor  User      @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  amount    Float
+  status    String    @default("PENDING") // PENDING, APPROVED, REJECTED, WITHDRAWN
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([dealId, investorId])
+  @@index([dealId])
+  @@index([investorId])
+  @@index([status])
+}
+
+// Investment record (confirmed investment)
+model Investment {
+  id        Int       @id @default(autoincrement())
+  dealId    Int
+  deal      Deal      @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  investorId Int
+  investor  User      @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  amount    Float
+  status    String    @default("COMPLETED") // COMPLETED, PENDING, FAILED
+  transactionId String? @unique
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([dealId])
+  @@index([investorId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+// Analytics snapshot for performance (denormalized for fast queries)
+model DealAnalytics {
+  id                Int       @id @default(autoincrement())
+  dealId            Int       @unique
+  totalInvestors    Int       @default(0)
+  totalRaised       Float     @default(0)
+  conversionRate    Float     @default(0)
+  avgInvestment     Float     @default(0)
+  daysActive        Int       @default(0)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([dealId])
+}
